@@ -1,0 +1,44 @@
+# RESTgym API manifest
+manifest_version: 1
+
+id: features-service
+name: Features Service
+version: "1.0.0-SNAPSHOT"         # commit 3f086ff
+description: REST microservice for managing the feature models of products and their configurations.
+domain: software-engineering
+license: Apache-2.0
+repository: https://github.com/JavierMF/features-service
+technology:
+  language: java
+  framework: Spring Boot          # 1.3.3, with Jersey
+  database: H2
+
+original_specification:           # Swagger 2.0, served by the API at /swagger.yaml (Swagger Core for Jersey)
+  version: "2.0"
+  format: yaml
+  origin: generated
+  created_by: swagger-jersey2-jaxrs 1.5.8
+  file: original/features-service-swagger.yaml
+  source: "runtime: /swagger.yaml"
+
+authentication: none
+
+# The error is the exception, with the first method of the API that it comes from. The values are replaced (names, ids,
+# statistics of the database)
+# Threshold: just above the highest similarity between two different failures, 0.92 (a too long value for two columns)
+server_errors:
+  similarity_threshold: 0.93
+  preprocessing:
+    # Error page of Tomcat: exception and message of the root cause, with the first method of the API that it comes from
+    - replace: {pattern: '(?s)^.*<b>root cause</b></p><pre>(.*?)\n\t(?=[\w.$&;]+\()(?:.*?\t)??org\.javiermf\.features\.([\w.]+)\(.*$', with: '\1 \2'}
+    # Exceptions without a stack trace: the exception only
+    - replace: {pattern: '(?s)^.*<b>root cause</b></p><pre>([^\n]*)\n</pre>.*$', with: '\1'}
+    - replace: {pattern: '(?s)(Object with id ).*( has not been found| already exists)', with: '\1<value>\2'}
+    - replace: {pattern: '(?s)(Feauture ).*?( can not be active when feature ).*?( is (?:not )?active)', with: '\1<value>\2<value>\3'}
+    # Name not encoded in a URI: one failure for each operation, since the invalid character depends only on the value sent
+    - replace: {pattern: '(?s)(URISyntaxException): .* at index \d+: .*( [\w.]+)$', with: '\1: <value>\2'}
+    # H2: the value, the statistics of the column, the ids
+    - replace: {pattern: '(?s)(Value too long for column &quot;\w+ [^&]*?)(?: SELECTIVITY \d+)?&quot;: &quot;.*? \(\d+\)&quot;; SQL', with: '\1&quot;: <value>; SQL'}
+    - replace: {pattern: '(REFERENCES [\w.]+\(\w+\)) \(.*?\)&quot;', with: '\1 (<value>)&quot;'}
+    - replace: {pattern: '(violation: &quot;[^&]*? VALUES) \([^)]*\)', with: '\1 (<value>)'}
+    - replace: {pattern: '(actual row count: )\d+', with: '\1<number>'}
